@@ -13,7 +13,7 @@ PC:
 ```
   51.178.29.194  api.braincloudservers.com
 ```
-- Install this [**Certificate**](https://github.com/mario638/braincloud-facade/blob/main/certs/ca.crt) using this command:
+- Install this **Certificate** using this command:
 ```
 certutil -addstore -f Root "C:\certs\ca.crt"
 ```
