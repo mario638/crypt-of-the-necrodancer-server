@@ -126,3 +126,5 @@ vendor/github.com/NextendoNetwork/nextendo-nex/ticketgranting.go
 vendor/github.com/NextendoNetwork/nextendo-nex/tournament.go
 vendor/github.com/NextendoNetwork/nextendo-nex/types.go
 vendor/github.com/NextendoNetwork/nextendo-nex/utility.go
+vendor.zip
+dist/braincloud-facade
