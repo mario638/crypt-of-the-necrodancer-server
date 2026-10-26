@@ -939,11 +939,23 @@ func (f *facade) handleRTTRegistration(sessionID, operation string, data map[str
 	// The Windows client uses libwebsockets+mbedtls without a usable CA bundle,
 	// so it cannot validate the public certificate. Nintendo's client validates
 	// fine over TLS, so only Windows/Steam clients get the plain-WS endpoint.
-	if f.rttPlainPort > 0 && !isNintendoProvider(provider) {
+	// BC_RTT_PLAIN_ALL=1 gives the plain endpoint to Nintendo clients too. Needed when TLS is terminated
+	// in front of this process (e.g. by UCH behind Traefik): the public port is then TLS while useTLS is
+	// false here, so the default Nintendo answer (publicHost:publicPort, plain) would not be reachable.
+	if f.rttPlainPort > 0 && (!isNintendoProvider(provider) || os.Getenv("BC_RTT_PLAIN_ALL") == "1") {
 		port = f.rttPlainPort
 		ssl = false
 		if f.rttPlainHost != "" {
 			host = f.rttPlainHost
+		}
+	}
+	// BC_RTT_SSL_PORT=<port> advertises a TLS (wss) endpoint to Nintendo clients on that port. It is for a
+	// deployment where a separate TLS terminator (e.g. a TCP-only reverse proxy) forwards to the plain RTT
+	// listener; Nintendo's client only speaks wss. Windows/Steam clients keep the plain endpoint.
+	if sp := os.Getenv("BC_RTT_SSL_PORT"); sp != "" && isNintendoProvider(provider) {
+		if n, err := strconv.Atoi(sp); err == nil && n > 0 && n < 65536 {
+			port = n
+			ssl = true
 		}
 	}
 	if f.logRequests {
