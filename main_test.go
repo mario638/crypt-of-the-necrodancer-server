@@ -683,6 +683,60 @@ func TestRTTRegistrationNintendoVariantKeepsTLS(t *testing.T) {
 	}
 }
 
+func rttEndpointFor(t *testing.T, provider string) map[string]any {
+	t.Helper()
+	f := newFacade(defaultGameID, defaultPlayerName, false)
+	f.publicHost = "crypt.mario638.es"
+	f.publicPort = 443
+	f.rttPlainPort = 10802
+
+	session := authenticate(t, f, "44be080c7cdedc07")
+	if provider != "" {
+		f.mu.Lock()
+		f.sessions[session].Provider = provider
+		f.mu.Unlock()
+	}
+	resp := callDispatcher(t, f, session, "rttRegistration", "REQUEST_CLIENT_CONNECTION", nil)
+	data := resp.Responses[0].Data.(map[string]any)
+	return data["endpoints"].([]any)[0].(map[string]any)
+}
+
+func TestRTTRegistrationPlainAllGivesNintendoThePlainEndpoint(t *testing.T) {
+	t.Setenv("BC_RTT_PLAIN_ALL", "1")
+	ep := rttEndpointFor(t, "NintendoAccount")
+	port, ok := ep["port"].(float64)
+	if ep["ssl"] != false || !ok || int(port) != 10802 {
+		t.Fatalf("expected plain endpoint on 10802 for Nintendo with BC_RTT_PLAIN_ALL=1, got %+v", ep)
+	}
+}
+
+func TestRTTRegistrationSSLPortOnlyAffectsNintendo(t *testing.T) {
+	t.Setenv("BC_RTT_SSL_PORT", "10803")
+
+	nintendo := rttEndpointFor(t, "NintendoAccount")
+	port, ok := nintendo["port"].(float64)
+	if nintendo["ssl"] != true || !ok || int(port) != 10803 {
+		t.Fatalf("expected wss on 10803 for Nintendo, got %+v", nintendo)
+	}
+
+	steam := rttEndpointFor(t, "Steam")
+	port, ok = steam["port"].(float64)
+	if steam["ssl"] != false || !ok || int(port) != 10802 {
+		t.Fatalf("Steam must keep the plain endpoint on 10802, got %+v", steam)
+	}
+}
+
+func TestRTTRegistrationSSLPortIgnoresInvalidValues(t *testing.T) {
+	for _, bad := range []string{"abc", "0", "70000", "-1"} {
+		t.Setenv("BC_RTT_SSL_PORT", bad)
+		ep := rttEndpointFor(t, "NintendoAccount")
+		port, ok := ep["port"].(float64)
+		if ep["ssl"] != true || !ok || int(port) != 443 {
+			t.Fatalf("BC_RTT_SSL_PORT=%q must be ignored (expected the default 443/ssl), got %+v", bad, ep)
+		}
+	}
+}
+
 func TestCustomEntityAndLobbyDiscovery(t *testing.T) {
 	f := newFacade(defaultGameID, defaultPlayerName, false)
 	f.publicHost = "192.168.1.102"
